@@ -3,7 +3,8 @@
 Vibespec Unified Validator & Auditor
 Enforces structural standards and implementation coverage.
 """
-import os
+import io
+import tokenize
 import re
 import sys
 import ast
@@ -28,35 +29,49 @@ VERIFY_SPEC_PATTERNS = [
 ]
 
 def extract_rules_from_l1(references: dict) -> list:
-    """Extract custom validation rules from the VIBE_SPEC_RULES section of L1-CONTRACTS."""
-    l1_spec = None
-    for data in references.values():
-        if data['layer'] == 1:
-            l1_spec = data
-            break
-    
-    if not l1_spec:
-        return []
+    """Collect rules across split L1 files. Invalid declarations must be visible."""
+    rules = []
+    for path, spec in references.items():
+        if spec['layer'] != 1:
+            continue
+        for item_id, item in spec['items'].items():
+            if item_id.split('.')[-1] != 'VIBE_SPEC_RULES':
+                continue
+            match = re.search(r'^[ \t]*```ya?ml[ \t]*\n(.*?)\n[ \t]*```', item['body'], re.S | re.M)
+            prefix = f"{path}: {item_id}"
+            if not match:
+                raise ValueError(f"{prefix}: expected a complete fenced YAML block")
+            try:
+                data = yaml.safe_load(match.group(1))
+            except yaml.YAMLError as exc:
+                raise ValueError(f"{prefix}: invalid YAML: {exc}") from exc
+            if not isinstance(data, dict) or not isinstance(data.get('rules'), list):
+                raise ValueError(f"{prefix}: expected a rules list")
+            for i, rule in enumerate(data['rules'], 1):
+                location = f"{prefix} rule {i}"
+                if not isinstance(rule, dict) or str(rule.get('layer')) not in {'0', '1', '2', '3', 'all'}:
+                    raise ValueError(f"{location}: expected a mapping with layer 0..3 or all")
+                if rule.get('severity', 'warning') not in ('warning', 'error'):
+                    raise ValueError(f"{location}: unknown severity")
+                if not isinstance(rule.get('match_header', ''), str):
+                    raise ValueError(f"{location}: match_header must be a string")
+                kind = rule.get('type')
+                if kind == 'forbidden_terms':
+                    terms = rule.get('terms')
+                    if not isinstance(terms, list) or not terms or not all(isinstance(t, str) and t for t in terms):
+                        raise ValueError(f"{location}: expected non-empty terms")
+                elif kind in ('forbidden_pattern', 'required_pattern'):
+                    if not isinstance(rule.get('pattern'), str) or not rule['pattern']:
+                        raise ValueError(f"{location}: a pattern is required")
+                    try:
+                        re.compile(rule['pattern'])
+                    except re.error as exc:
+                        raise ValueError(f"{location}: invalid pattern: {exc}") from exc
+                else:
+                    raise ValueError(f"{location}: unknown rule type {kind!r}")
+                rules.append(rule)
+    return rules
 
-    rule_item = None
-    for item_id, item_data in l1_spec.get('items', {}).items():
-        if 'VIBE_SPEC_RULES' in item_id:
-            rule_item = item_data
-            break
-            
-    if not rule_item:
-        return []
-        
-    body = rule_item['body']
-    match = re.search(r'^\s*```yaml\s*?\n(.*?)\n\s*```', body, re.DOTALL | re.MULTILINE)
-    if not match:
-        return []
-        
-    try:
-        rules_data = yaml.safe_load(match.group(1))
-        return rules_data.get('rules', [])
-    except yaml.YAMLError:
-        return []
 
 def is_ignored_test_path(path: Path) -> bool:
     return any(part in IGNORED_TEST_DIRS for part in path.parts)
@@ -65,7 +80,7 @@ def iter_test_files(tests_root: Path, extensions: set) -> iter:
     if not tests_root.exists():
         return
     for test_file in tests_root.rglob("*"):
-        if test_file.is_dir() or is_ignored_test_path(test_file):
+        if test_file.is_dir() or is_ignored_test_path(test_file.relative_to(tests_root)):
             continue
         if test_file.suffix.lower() in extensions:
             yield test_file
@@ -159,9 +174,26 @@ def scan_python_verify_spec_annotations(content: str) -> list:
     except SyntaxError:
         return matches
 
-    for node in ast.walk(tree):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+    functions = [node for node in ast.walk(tree)
+                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    # Comments can coexist with decorators. Exclude text in example strings and
+    # use the owning test body, so an adjacent skipped test cannot downgrade it.
+    for token in tokenize.generate_tokens(io.StringIO(content).readline):
+        if token.type != tokenize.COMMENT:
             continue
+        mark = VERIFY_SPEC_PATTERNS[1].match(token.string)
+        if not mark:
+            continue
+        line = token.start[0]
+        owners = [fn for fn in functions if fn.lineno <= line <= fn.end_lineno]
+        if not owners:
+            owners = [fn for fn in functions if fn.lineno == line + 1]
+        owner = min(owners, key=lambda fn: fn.end_lineno - fn.lineno, default=None)
+        body = ast.get_source_segment(content, owner) if owner else ''
+        mode = mark.group(2) or 'logic'
+        matches.append((mark.group(1), 'skeleton' if is_skip_like_content(body or '') else mode))
+
+    for node in functions:
         for decorator in node.decorator_list:
             if not isinstance(decorator, ast.Call):
                 continue
@@ -189,9 +221,7 @@ def scan_python_verify_spec_annotations(content: str) -> list:
 
 def scan_test_file_verify_specs(test_file: Path, content: str) -> list:
     if test_file.suffix.lower() == '.py':
-        python_matches = scan_python_verify_spec_annotations(content)
-        if python_matches:
-            return python_matches
+        return scan_python_verify_spec_annotations(content)
     return scan_verify_spec_annotations(content)
 
 def scan_verify_spec_annotations(content: str) -> list:
@@ -250,7 +280,7 @@ def apply_custom_rules(rules: list, references: dict) -> tuple:
                 header = item_data.get('header', '')
                 body = item_data.get('body', '')
                 match_header = rule.get('match_header')
-                if match_header and match_header not in header:
+                if match_header and not any(label in header for label in match_header.split("|") if label):
                     continue
                 
                 violation = False
@@ -269,6 +299,14 @@ def apply_custom_rules(rules: list, references: dict) -> tuple:
                     if severity == 'error': errors.append(msg)
                     else: warnings.append(msg)
     return errors, warnings
+
+def normalize_l2_id(value: str) -> str:
+    """Use a canonical namespace while preserving domain and entity spelling."""
+    namespace, dot, suffix = value.partition('.')
+    if namespace.upper() in {'ROLES', 'COMPONENTS'}:
+        return namespace.upper() + dot + suffix
+    return value
+
 
 def parse_spec_file(spec_file: Path) -> dict:
     """Parse spec file, deriving layer/id from filename OR directory."""
@@ -329,6 +367,8 @@ def parse_spec_file(spec_file: Path) -> dict:
                 if current_export and current_export in items: items[current_export]['body'] += line + '\n'
                 continue
             hid = stripped[4:].strip()
+            if layer == 2:
+                hid = normalize_l2_id(hid)
             current_h3 = hid
             if re.match(r'^[a-zA-Z0-9_.]+$', hid):
                 full_id = f"{spec_id}.{hid}" if not hid.startswith(spec_id) else hid
@@ -377,7 +417,7 @@ def parse_spec_file(spec_file: Path) -> dict:
             impl_matches = re.findall(r'Implements:\s*\[(?:Role|Component):\s*([A-Z][\w.]+)\]', line)
             impl_matches.extend(re.findall(r'_Implements:\s*([A-Z][\w.]+)_', line))
             for impl_id in impl_matches:
-                references.append({'id': impl_id, 'weight': 100, 'line': i+1, 'source_id': current_export})
+                references.append({'id': normalize_l2_id(impl_id), 'weight': 100, 'line': i+1, 'source_id': current_export})
 
     return {'layer': layer, 'id': spec_id, 'version': version, 'exports': exports, 'references': references, 'file': str(spec_file), 'items': items, 'body': body}
 
@@ -435,21 +475,19 @@ def validate_references(references_dir: Path, tests_dir: Path = None, project_pr
         result = parse_spec_file(spec_file)
         if result: references[str(spec_file)] = result
 
+    if not references:
+        errors.append(f"No recognizable L0-L3 specifications found in {references_dir}.")
     exports_map = {}
-    testable_ids = set()
+    l1_ids = set()
     for file_path, data in references.items():
         for exp in data['exports']:
             if exp in exports_map: errors.append(f"Duplicate ID: {exp} (in {file_path} and {exports_map[exp]})")
             exports_map[exp] = file_path
         
         if data['layer'] == 1:
-            l1_ids = {
-                item_id for item_id in data['items'].keys()
-                if item_id.startswith('CONTRACTS.')
-            }
-            for item_id in l1_ids:
-                if is_testable_l1_contract(item_id, l1_ids):
-                    testable_ids.add(item_id)
+            l1_ids.update(item_id for item_id in data['items'] if item_id.startswith('CONTRACTS.'))
+
+    testable_ids = {item_id for item_id in l1_ids if is_testable_l1_contract(item_id, l1_ids)}
 
     if tests_dir:
         effective_tests_dir, discovery_warnings = resolve_tests_root(references_dir, tests_dir)
@@ -494,12 +532,8 @@ def validate_references(references_dir: Path, tests_dir: Path = None, project_pr
     # Structural L1-L0 Traceability (Section Level)
     for file_path, data in references.items():
         if data['layer'] == 1:
-            l1_ids = {
-                candidate_id for candidate_id in data['items'].keys()
-                if candidate_id.startswith('CONTRACTS.')
-            }
             for item_id, item_data in data['items'].items():
-                if not is_testable_l1_contract(item_id, l1_ids):
+                if item_id not in testable_ids:
                     continue
                 explicit_targets = extract_covers_l0_targets(item_data.get('body', ''))
                 if explicit_targets:
@@ -565,7 +599,11 @@ def validate_references(references_dir: Path, tests_dir: Path = None, project_pr
             elif '[workflow]' in header:
                 if '**Steps' not in body: warnings.append(f"L3 Quality: `{item_id}` (Workflow) missing `**Steps**...` section.")
 
-    custom_rules = extract_rules_from_l1(references)
+    try:
+        custom_rules = extract_rules_from_l1(references)
+    except ValueError as exc:
+        errors.append(str(exc))
+        custom_rules = []
     if custom_rules:
         ce, cw = apply_custom_rules(custom_rules, references)
         errors.extend(ce); warnings.extend(cw)
@@ -598,14 +636,16 @@ def main():
     specs_p = Path(args.specs_dir)
     raw_tests_p = Path(args.tests_dir)
     tests_p = raw_tests_p if raw_tests_p.is_absolute() else specs_p.parent / raw_tests_p
-    if not specs_p.exists(): return 1
+    if not specs_p.is_dir():
+        print(f"Missing specs directory: {specs_p}", file=sys.stderr)
+        return 1
     
     print(f"=== Vibespec Unified Validator ===\n")
     errors, warnings, coverage = validate_references(specs_p, tests_p, args.project_prefix, args.allowed_imports)
     print(f"✔️  Step 1: Structural Validation")
     for e in errors: print(f"   ❌ ERROR: {e}")
     for w in warnings: print(f"   ⚠️  WARNING: {w}")
-    if not errors and not warnings: print("   ✅ Specs are structuraly valid.")
+    if not errors and not warnings: print("   ✅ Specs are structurally valid.")
 
     print(f"\n📊 Step 2: L1 Contract Test Coverage Audit")
     if coverage['total'] > 0:
@@ -646,7 +686,7 @@ def main():
         elif coverage['logic'] > 0:
             print(f"   👉 [SYSTEM] Promote {coverage['logic']} Phase 2 tests to Phase 3 System/E2E verification.")
         elif pct_system == 100:
-            print("   👉 [COMPLETE] L1 is fully verified at System level. Proceed to Code implementation.")
+            print("   👉 [COMPLETE] All L1 leaves have system markers. Run the project tests to verify behavior.")
     
     return 1 if errors else 0
 

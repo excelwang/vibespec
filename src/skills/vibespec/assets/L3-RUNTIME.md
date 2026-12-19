@@ -22,6 +22,8 @@ L3 items must be tagged with one of these types:
 
 ## [interface] {{INTERFACE_NAME}}
 
+Implements: [Component: COMPONENTS.Core.{{COMPONENT_NAME}}]
+
 [Description of what this interface does]
 
 **Rationale**: [Why this interface is designed this way]
@@ -37,6 +39,8 @@ interface {{InterfaceName}} {
 ---
 
 ## [decision] {{DECISION_NAME}}
+
+Implements: [Role: ROLES.{{ROLE_DOMAIN}}.{{ROLE_NAME}}]
 
 Agent decision logic for [scenario].
 

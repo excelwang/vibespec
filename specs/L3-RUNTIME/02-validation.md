@@ -22,6 +22,7 @@ interface QualityEngine {
   checkQuality(spec: Spec): QualityResult
   execute(rules: Rule[], specs: Spec[]): Violation[]
 }
+```
 
 ---
 
@@ -50,10 +51,10 @@ function validate_coverage(specs: Spec[]) -> Violation[]:
 **Rationale**: High-confidence gate ensuring specs are "The Law" before implementation.
 
 **Steps**:
-1. [Behavior] Load all `specs/` files.
-2. `Validator.validate(specs)` → ValidationResult
-3. `QualityEngine.checkQuality(specs)` → QualityResult
-4. **Output**: Print results summary and any violations.
+1. Resolve the skill scripts independently from the target project. Load the target's specifications across all layer files. Report an empty or unrecognized input.
+2. Collect every L1 contract ID before computing leaves or resolving test anchors. Group anchors identify suites. Only leaves count toward coverage.
+3. Load custom rules from each L1 declaration. Treat `match_header` alternatives separated by `|` as literal labels. Report invalid YAML, missing fences or malformed rules as errors.
+4. Report structural errors, traceability warnings and static coverage separately. Executing the project tests is a separate verification step.
 
 ```mermaid
 graph TD
@@ -64,4 +65,3 @@ graph TD
     D -- Pass --> F[Output: Success Summary]
     D -- Fail --> E
 ```
-

@@ -9,7 +9,7 @@
 - Python: `# @verify_spec("ID", mode="...")`
 - JavaScript/TypeScript/Go/Rust/C#: `// @verify_spec("ID", mode="...")`
 
-When a repo is still `specs/`-only, first run `vibespec bootstrap impl` to generate:
+For a specs-only repository, an explicit `vibespec bootstrap impl` request generates the following files.
 
 - minimal `src/`
 - black-box contract skeletons
@@ -65,10 +65,10 @@ Only after that should `vibespec test` continue.
 
 ## Certification Dashboard
 
-`python3 scripts/validate.py` reports:
+Run `python3 "$SKILL_DIR/scripts/validate.py" "$PROJECT/specs"` to audit annotations. For generated tests, use `--tests-dir tests/e2e` if another suite is discovered first. Report the chosen directory. A static annotation count is separate from the outcome of `scripts/test-workflow.sh` or another project test command.
 
 | Metric | Description |
 |--------|-------------|
 | Coverage | Percentage of leaf L1 contracts with test anchors |
-| Verified | Percentage of leaf L1 contracts with real assertions (Tier 2) |
-| Skipped | Percentage of leaf L1 contracts still marked `mode="skeleton"` or equivalent pending-implementation bodies |
+| Logic / system | Share of leaves with corresponding test markers. Inspect assertions and run tests to confirm behavior. |
+| Skeletons | Percentage of leaf L1 contracts still marked `mode="skeleton"` or equivalent pending-implementation bodies |

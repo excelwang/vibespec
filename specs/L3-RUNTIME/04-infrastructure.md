@@ -1,4 +1,4 @@
-[interface] TestEngine
+## [interface] TestEngine
 
 **Rationale**: Provides a safe, isolated environment for verifying contract compliance via automated test execution.
 
@@ -7,6 +7,7 @@ interface TestEngine {
   generate(contracts: Contract[]): TestCode[]
   execute(tests: Path, env: 'MOCK' | 'REAL'): ExecutionResult
 }
+```
 
 ---
 
@@ -14,15 +15,25 @@ interface TestEngine {
 
 **Rationale**: Transforms verified specifications into actionable implementation certifications.
 
-**Steps**:
-1. **Identify**: Filter `ParsedSpec` for `[contract]` (L1) items ONLY.
-    - *Constraint*: Interfaces, algorithms, and workflows (L3) SHALL NOT generate automated test code.
-2. **Template**: Load language-specific stubs (e.g., Python `unittest`).
-3. **Drift Check**: 
-    - If contract answer key exists → Extract user-written verification logic.
-    - If spec changed → Merge user logic with new contract requirements.
-4. **Write**: Output to `tests/specs/agent/` hierarchy.
+```pseudocode
+for each L1 contract section:
+    plan one black-box test file with a skeleton marker for each leaf
+for each L2 implementation module:
+    plan a separate supplemental test file
+check all destination paths before creating any file
+write source, tests/e2e, language-specific discovery settings and scripts/test-workflow.sh
 ```
+
+---
+
+## [workflow] ImplementationBootstrapWorkflow
+
+**Rationale** — Generate a testable starting point without overwriting a working implementation.
+
+**Steps**
+1. Resolve the target repository and validate its L1, L2 and L3 inputs. Refuse existing source files or supported tests.
+2. Select the requested language profile and generate the file plan. A conflicting destination stops generation before the first write.
+3. Report created files. Leave project test execution to certification.
 
 ---
 
@@ -35,6 +46,7 @@ interface ProjectManager {
   init(name: string): Project
   build(artifacts: ArtifactSet): BuildOutput
 }
+```
 
 ---
 
@@ -52,6 +64,6 @@ interface ProjectManager {
     - [Role] `Agent.analyze(StubArtifacts)` → ImplementationProposals
     - **Human Approval**: `notify_user(ImplementationProposals)`
     - `System.writeCode(ImplementationProposals)` → ExecutableTests
-3. `Validator.validate()` → ValidationReport
-4. `TestEngine.execute(ExecutableTests, MOCK)` → TestResult
-5. **Output**: Print test statistics and pass/fail summary.
+4. Validate the revised specs and test annotations.
+5. Run the approved project-native test command.
+6. Report passing, failed and skipped tests separately, including any missing prerequisites.

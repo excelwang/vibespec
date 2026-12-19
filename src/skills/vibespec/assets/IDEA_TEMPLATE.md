@@ -1,3 +1,7 @@
+---
+version: 1.0.0
+---
+
 <!-- 
 FILENAME FORMAT: YYYY-MM-DDTHHMM-short-description.md 
 EXAMPLE: 2026-02-07T1200-add-auth-contract.md

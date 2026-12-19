@@ -1,78 +1,37 @@
 ---
 name: vibespec
-description: Spec-driven development workflow. Distills raw ideas into traceable L0-L3 specifications, validates existing specs, bootstraps minimal implementation and test skeletons, and reviews or reflects spec changes. Use when user says "vibespec", "vibe spec", "vibe-spec", "refine specs", wants to capture a new idea, validate specifications, bootstrap implementation, review specs, or distill code observations back into specs.
+description: Use for VibeSpec ("vibe spec", "vibe-spec", "refine specs") and projects using traceable L0–L3 specifications. Capture ideas, validate or review specs, distill changes from code, bootstrap an implementation from specs, and check contract tests.
 ---
 
-# Vibespec Skill
+# VibeSpec
 
-Manage the refinement of raw thoughts into traceable specifications.
+Keep the user's intent traceable from vision through contracts, architecture, runtime and tests. Use the current project for data and the installed skill for its tools.
 
-## Routing Principles
+## Locate the project and tools
 
-- Before classifying layers or auditing spec structure, load `references/layer_system.md`.
-- Keep detailed workflow steps in `references/`; only load the file needed for the active command.
-- Use bundled scripts for deterministic operations instead of re-deriving their logic in prompt text.
+Resolve `SKILL_DIR` to the directory containing this SKILL.md, even through a symlink. Set `PROJECT` to the absolute target repository root. Resolve `ideas/`, `specs/`, `src/` and `tests/` under `PROJECT`. Use this skill's [templates](assets/) and scripts. The Python tools require PyYAML.
 
-## Triggers
+For validation, including after spec edits, run the following from any working directory.
 
-### `vibespec`
-- Present the available workflows: `ingest`, `bootstrap impl`, `test`, `bug`, `reflect`, `distill`, `review`, and `idea`.
+```bash
+python3 "$SKILL_DIR/scripts/validate.py" "$PROJECT/specs"
+```
 
-### `vibespec ingest`
-- If `specs/` is missing, load `references/ingest_workflows.md` and run `BootstrapWorkflow`.
-- If `ideas/` contains pending files, load `references/ingest_workflows.md` and run `IdeaToSpecWorkflow`.
-- Otherwise, load `references/review_workflows.md` and run `SpecValidationWorkflow`.
+A relative `--tests-dir` is resolved from the project root. Report structural errors, traceability warnings and static coverage separately. Test markers alone cannot establish that tests passed.
 
-### `vibespec bootstrap impl`
-- Load `references/ingest_workflows.md`, `references/layer_system.md`, and `references/testing_protocol.md`.
-- Run `ImplementationBootstrapWorkflow`.
-- Use `python3 scripts/bootstrap_impl.py --lang <profile>` after validating `specs/`.
-- If implementation already exists, stop and direct the user to the appropriate specs workflow: `vibespec test`, `vibespec review`, `vibespec bug`, or `vibespec distill`.
+## Choose the requested workflow
 
-### `vibespec reflect`
-- Analyze recent conversation history for new requirements or architectural changes.
-- Convert them into candidate ideas only after user approval.
+- **`vibespec`** — List these workflows. A specific request goes directly to its workflow.
+- **`vibespec idea <content>`** — Save the supplied idea using [the idea template](assets/IDEA_TEMPLATE.md) and a timestamped name under `ideas/`. Preserve existing files and leave ingestion for a separate request.
+- **`vibespec reflect`** — Propose ideas drawn from the current conversation. Obtain approval before saving them.
+- **`vibespec ingest`** — Use [ingest workflows](references/ingest_workflows.md). Missing specs trigger BootstrapWorkflow. Otherwise process direct pending `ideas/*.md` files in IdeaToSpecWorkflow, excluding archives. With no pending ideas, use SpecValidationWorkflow.
+- **`vibespec validate`** — Run SpecValidationWorkflow in [review workflows](references/review_workflows.md) without editing or ingesting.
+- **`vibespec review [SPEC_ID]`** — Run SpecAuditWorkflow for the given item or layer, applying [review and quality](references/review_and_quality.md). Report findings before any requested repair.
+- **`vibespec bug [description]`** — Trace the failure with BugRCAWorkflow in [review workflows](references/review_workflows.md). For `vibespec bug review` stop after diagnosis and proposed fixes.
+- **`vibespec distill`** — Use DistillWorkflow in [review workflows](references/review_workflows.md) to extract missing or unreasonable design details from code and propose spec improvements for human review. Show evidence and obtain approval before persisting proposed changes.
+- **`vibespec bootstrap impl`** — Only for an explicit implementation bootstrap in a specs-only repository. Follow ImplementationBootstrapWorkflow in [ingest workflows](references/ingest_workflows.md) and the [testing protocol](references/testing_protocol.md). The script accepts `py`, `js`, `ts`, `go`, `rs` or `cs`. With a validated project and selected profile, run `python3 "$SKILL_DIR/scripts/bootstrap_impl.py" --repo-root "$PROJECT" --lang "$PROFILE"`. Preserve existing work on conflicts.
+- **`vibespec test`** — Use CertificationWorkflow in [ingest workflows](references/ingest_workflows.md) and the [testing protocol](references/testing_protocol.md). If implementation is missing, report the prerequisite and point to the explicit bootstrap workflow. Keep black-box contracts separate from supplemental tests.
 
-### `vibespec idea <content>`
-- Save `<content>` as a new idea file using `assets/IDEA_TEMPLATE.md`.
+## When refining a specification
 
-### `vibespec review [SPEC_ID]`
-- Load `references/review_workflows.md` and `references/review_and_quality.md`.
-- Run `SpecAuditWorkflow` for the selected item or layer root.
-
-### `vibespec bug [description]` / `vibespec bug review`
-- Load `references/review_workflows.md`.
-- Run `BugRCAWorkflow`.
-
-### `vibespec distill`
-- Load `references/layer_system.md`.
-- Run `DistillWorkflow` to extract missing or unreasonable design details from code and propose spec improvements for human review.
-
-### `vibespec test`
-- Load `references/ingest_workflows.md` and `references/testing_protocol.md`.
-- If `src/` is missing or empty, stop and direct the user to `vibespec bootstrap impl`.
-- Run `CertificationWorkflow`.
-
-## Scripts
-
-- `python3 scripts/validate.py specs/` — structural validation and L1 coverage auditing.
-- `python3 scripts/bootstrap_impl.py --lang <profile>` — generate the minimal implementation, black-box skeleton tests, white-box skeleton tests, and `scripts/test-workflow.sh` for a `specs/`-only repo.
-
-Run `python3 scripts/validate.py specs/` immediately after spec edits.
-
-## References
-
-- `references/layer_system.md`: L0-L3 classification rules and traceability model.
-- `references/ingest_workflows.md`: bootstrap, idea-to-spec, and certification workflows.
-- `references/review_workflows.md`: manual review, bug RCA, and validation-only audits.
-- `references/review_and_quality.md`: self-audit and quality review protocol.
-- `references/testing_protocol.md`: black-box and white-box testing rules.
-- `references/CONCEPTS.md`: plain-language concept explanations.
-
-## Global Constraints
-
-- Use templates from `assets/` when generating files.
-- Check `VISION.SCOPE` before refining requirements.
-- Preserve strict L0 -> L1 -> L2 -> L3 traceability.
-- Present only validated spec changes for human review.
-- Re-read relevant specs whenever the user provides new context.
+Read [the layer system](references/layer_system.md) before classifying or auditing layers. Check the current L0 scope and revisit relevant parent and child items when context changes. Preserve L0 → L1 → L2 → L3 traceability and the project's layer approval process. Validate drafts before proposing them for adoption. Preserve unrelated edits when revising or rolling back a draft. See [concepts](references/CONCEPTS.md) for a short introduction.
