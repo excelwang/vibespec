@@ -1,4 +1,10 @@
+---
+version: 4.0.0
+---
+
 ## [interface] System
+
+Implements: [Component: COMPONENTS.System.System]
 
 **Rationale**: The central command router that orchestrates high-level project-wide actions and initializations.
 
@@ -9,29 +15,10 @@ interface System {
 }
 ```
 
-## [workflow] BootstrapWorkflow
+## [decision] ProjectStart
 
-**Purpose**: Initialize a project when `specs/` is missing.
+Implements: [Role: ROLES.Solo]
 
-**Rationale**: Ensure a clean, formal start for every project.
-
-**Steps**:
-1. [Role] `Agent.inquire()` → ProjectDescription
-2. [Role] `Agent.design(ProjectDescription)` → **ReformulateScope** (SHALL/SHALL NOT)
-3. **Human Approval**: `notify_user(ReformulatedScope)`
-4. `System.init()` → `specs/L0-VISION.md`, `ideas/`
-5. `Validator.validate()` → ReadinessReport
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant A as Agent
-    participant S as System
-    A->>U: inquire() project description
-    U-->>A: provides natural language
-    A->>A: design() -> ReformulateScope
-    A->>U: notify_user(Scope)
-    U-->>A: Approved
-    A->>S: init() project files
-    S-->>A: specs/ and ideas/ created
-```
+- Missing specifications and an ingestion request use [the PM bootstrap](../vibespec-pm/L3-RUNTIME/authoring.md) with owner-approved scope.
+- Existing specifications and an explicit implementation bootstrap use [the developer bootstrap](../vibespec-dev/L3-RUNTIME/implementation.md).
+- A validation request never starts either bootstrap.

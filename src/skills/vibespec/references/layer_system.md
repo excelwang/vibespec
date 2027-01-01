@@ -1,6 +1,6 @@
 # Layer System Reference
 
-> **Load when**: Phase 2 (Layer Classification), DistillWorkflow, or any layer-related decision.
+> Use to classify the obligations in a specification. The invoking role determines what can be read or changed.
 
 ## Layer Subject System
 
@@ -9,7 +9,7 @@
 | **L0** | User → vibespec | Vision & Expectations | Why (Purpose) |
 | **L1** | Agent \| System | Behavior Contracts + Metrics | What (Rules) |
 | **L2** | Role \| Component | Architectural Entities | Who (Actors) |
-| **L3** | Role/Component Interaction | Implementation Details | How (Mechanics) |
+| **L3** | Role/Component Interaction | Runtime obligations | How (Mechanics) |
 
 ## Layer Focus Rules
 
@@ -157,14 +157,4 @@ L0 (Why) → L1 (What) → L2 (Who) → L3 (How)
 | **L1** | Granular (Items) | **Item-level** MUST trace back directly to a specific L0 bullet item (unless L0 item is marked `(Context)`). |
 | **Tests** | Granular (Items) | **Item-level** (@verify_spec) MUST trace back to L1 Item. |
 
-> Rationale: Prevents over-specification in L0 (Vision) while ensuring 100% verification coverage in L1 (Contracts) via strictly enforced 1-to-1 mapping.
-
-
-### Example: Workflow
-
-```markdown
-## [workflow] IdeaToSpecWorkflow
-**Purpose**: Ingest raw ideas into formal specifications.
-**Steps**:
-1. [Role] `Agent.read_batch("ideas/")` → Consolidated Intent
-```
+Check explicit parent IDs first. If omitted, check the corresponding ID suffix. Multiple contracts can cover one goal. The PM checks the specification hierarchy. Engineering separately checks test-to-L1 links.

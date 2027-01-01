@@ -1,0 +1,1 @@
+../../vibespec/assets/L2-ARCHITECTURE.md

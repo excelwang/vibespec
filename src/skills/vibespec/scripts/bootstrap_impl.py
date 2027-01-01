@@ -11,7 +11,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from textwrap import indent
 
-import validate
+if __package__:
+    from . import spec_structure
+else:
+    import spec_structure
 
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
@@ -188,18 +191,10 @@ def render_test_workflow(contracts_command: str, whitebox_command: str) -> str:
     )
 
 
-def iter_spec_files(specs_dir: Path) -> list[Path]:
-    return [
-        path
-        for path in sorted(specs_dir.rglob("*.md"))
-        if "build" not in path.relative_to(specs_dir).parts and not path.name.startswith(".")
-    ]
-
-
 def build_spec_model(specs_dir: Path) -> SpecModel:
     parsed = []
-    for spec_file in iter_spec_files(specs_dir):
-        data = validate.parse_spec_file(spec_file)
+    for spec_file in sorted(spec_structure.iter_spec_files(specs_dir)):
+        data = spec_structure.parse_spec_file(spec_file)
         if data:
             parsed.append((spec_file, data))
 
@@ -244,7 +239,7 @@ def collect_contract_sections(l1_files: list[tuple[Path, dict]], repo_root: Path
         leaf_ids = {
             item_id
             for item_id in l1_ids
-            if validate.is_testable_l1_contract(item_id, l1_ids)
+            if spec_structure.is_testable_l1_contract(item_id, l1_ids)
         }
         section_ids = sorted(
             [item_id for item_id in l1_ids if item_id.count(".") == 1],
@@ -359,7 +354,7 @@ def assert_bootstrap_preconditions(repo_root: Path, specs_dir: Path) -> None:
     if not specs_dir.exists():
         raise SystemExit("`specs/` is missing. Use the existing BootstrapWorkflow before `vibespec bootstrap impl`.")
 
-    errors, warnings, _coverage = validate.validate_references(specs_dir)
+    errors, warnings, _ = spec_structure.validate_structure(specs_dir)
     if warnings:
         for warning in warnings:
             print(f"warning: {warning}", file=sys.stderr)

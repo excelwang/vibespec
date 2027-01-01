@@ -1,6 +1,6 @@
 # Review & Quality Reference
 
-> **Load when**: Phase 3 (Self-Audit), `vibespec review`, or spec quality evaluation.
+> **Load when**: auditing normative clauses, never engineering artifacts.
 
 ## [decision] QualityAudit
 
@@ -11,7 +11,7 @@
 
 | Metric | Signal | Verdict | Action |
 |--------|--------|---------|--------|
-| **Information Gain** | Spec repeats parent layer without adding detail | **LOW_GAIN** | ❌ REJECT: "Mere repetition. Add implementation detail or remove." |
+| **Information Gain** | Spec repeats parent layer without adding detail | **LOW_GAIN** | ❌ REJECT: "Mere repetition. Identify the missing obligation or flag redundancy." |
 | **Terminology** | Uses "Script" or "Script-driven", or inconsistent terms | **INCONSISTENT** | ⚠️ WARN: "Standardize on Agent \| System." |
 | **Expansion Ratio** | L(N) is shorter than L(N-1) | **COMPRESSION** | ⚠️ WARN: "Verify no requirements were dropped." |
 | **Atomic IDs** | Item contains multiple unrelated assertions | **COMPOUND** | ❌ REJECT: "Split into atomic items." |
@@ -25,8 +25,8 @@ When performing self-audit during refinement or review, apply these checks in or
 | Check | Description | Failure Action |
 |-------|-------------|----------------|
 | **ROLE_SELF_AUDIT** | Evaluate revision quality BEFORE fixing validation errors | Self-correct first |
-| **HIERARCHY_CHECK** | Load L(N-1), verify full implementation of parent requirements | BLOCK if parent req missing |
-| **TRACEABILITY** | Verify L1-L0 matching by ID prefix (CONTRACTS.X -> VISION.X) | Warn on break |
+| **HIERARCHY_CHECK** | Load L(N-1), check preservation of parent requirements | BLOCK if parent req missing |
+| **TRACEABILITY** | Check explicit Covers L0 targets or a shared ID suffix | Warn on break |
 | **L0_L1_COVERAGE** | Every substantive H3 item in L0 MUST be covered by at least one L1 Contract | BLOCK if L0 item lacks L1 coverage |
 | **LAYER_SPECIFIC** | Apply layer-appropriate criteria (L0=Vision, L1=Contracts, L2=Architecture, L3=Runtime) | Flag misplaced content |
 | **OMISSION_CHECK** | Every key in L(N-1) must be represented in L(N) | BLOCK |
@@ -68,7 +68,7 @@ When performing self-audit during refinement or review, apply these checks in or
   > Responsibility: Automation — machine-parseable metadata.
   > Verification: Error on missing version.
 ```
-*Note: Traceability to L0 is implicit via ID suffix matching (e.g., `CONTRACTS.SCOPE` traces to `VISION.SCOPE`).*
+*Note: Use an explicit Covers L0 reference or an ID suffix match (e.g., `CONTRACTS.SCOPE` traces to `VISION.SCOPE`).*
 
 ### L2-ARCHITECTURE Format
 ```markdown
@@ -76,7 +76,7 @@ When performing self-audit during refinement or review, apply these checks in or
 ### Roles.Agent
 #### Agent
 **Role**: Interprets intent, designs specifications.
-- **Observes**: User ideas, conversation context.
+- **Observes**: Existing clauses in the authorized hierarchy.
 - **Decides**: Refinement strategy, layer classification.
 
 ## COMPONENTS
@@ -87,34 +87,10 @@ When performing self-audit during refinement or review, apply these checks in or
 - Output: Validation Results
 ```
 
-### L3-RUNTIME Format
-```markdown
-## [interface] Validator
-**Rationale**: Core entry point for all static checks.
-\```code
-interface Validator {
-  validate(specs: ParsedSpec[]): ValidationResult
-}
-\```
+### L3 runtime obligations
 
-## [decision] LayerClassification
-**Rules**:
-| Priority | Signal | Layer |
-|1 | RFC2119 | L1 |
+Identify each interface, decision, algorithm or workflow and its responsible L2 entity. Read only the normative descriptions, constraints and stated effects. If the obligation is expressed only in code, ask for the missing normative clause. Never interpret an example as independent authority.
 
-## [workflow] IdeaToSpecWorkflow
-**Purpose**: Ingest raw ideas into formal specifications.
-**Steps**:
-1. [Role] `Agent.read_batch("ideas/")` → Consolidated Intent
-```
+### Review outcome
 
----
-
-## Quality Principles
-
-1. **Progressive Formalization**: Specs refine L0 (natural language) → L1 (RFC2119) → L2 (interfaces) → L3 (code).
-2. **Strict Testability**: Every L1/L2/L3 item is an assertion that can be covered by tests.
-3. **Implicit Traceability**: L1-L0 relationship is tracked by shared ID suffixes. L2/L3 traceability is enforced via **Agent-led Logic Audit** during refinement.
-4. **Terminology**: Standardize on `Agent | System` (deterministic vs. stochastic).
-5. **RFC2119 Keywords**: L1 items MUST use MUST/SHOULD/MAY for enforceability.
-6. **Runtime Quality Causality**: Quality review MUST trace runtime policy enforcement, validation order, idempotency consumption order, and recoverable failure surfaces from actual code paths rather than from helper presence or naming.
+Trace the change upward to its justification and downward to its consequences. Report which requirements are preserved, absent, weakened or inconsistent. Distinguish a requirement's stated verification criterion from an actual result. Runtime behavior and test execution belong to engineering.

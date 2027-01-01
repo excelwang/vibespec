@@ -1,127 +1,44 @@
+---
+version: 4.0.0
+---
 
-## [decision] LayerClassification
-
-**Rules**:
-| Priority | Signal | Layer |
-|----------|--------|-------|
-| 1 | RFC2119 (MUST/SHOULD/SHALL/MAY) | L1 |
-| 2 | Architecture entity (Role/Component) | L2 |
-| 3 | Algorithm description | L3 |
-| 4 | User expectation | L0 |
-| 5 | Default | L0 + clarify |
-
-
-## [decision] RetryLogic
-
-**Rules**:
-| Condition | Action |
-|-----------|--------|
-| Validation Error | Run auto-fix, then re-validate |
-| Compile Error | Stop and report to user |
-| Human Reject | Revert change, ask for guidance |
- No | GiveUp |
-
+# Solo composition
 
 ## [decision] Agent
-> Represents the reasoning core of Vibespec.
 
-**Decision Logic**:
-1. **Analyze**: Interpret user intent from `ideas/` or conversation context.
-2. **Design**: Decompose high-level goals into L0-L3 specification layers.
-3. **Refine**: Apply RFC2119 keywords for L1 and type signatures for L3.
-4. **Verify**: Perform self-audit against parent layers and standards.
-5. **Human Gate**: Present drafts to user and wait for explicit approval.
+Implements: [Role: ROLES.Solo]
 
-## [workflow] IdeaToSpecWorkflow
-
-**Purpose**: Ingest raw ideas and refine them into formal specifications.
-
-**Rationale**: Core pipeline for transforming user intent into verifiable system laws.
-
-**Steps**:
-1. [Role] `Agent.read("ideas/")` → Extract Raw Intent
-2. [Loop: Layer Refinement]
-    - [Role] `Agent.design(Intent)` → DraftSpecs
-    - `Validator.validate(DraftSpecs)`
-    - [Role] `Agent.audit(DraftSpecs)` → AuditLog
-    - **Human Approval**: `notify_user(AuditLog)`
-3. `System.commit()` → Apply changes to `specs/`
-4. [Role] `Agent.cleanup("ideas/")` → Move processed files to archive
-
-```mermaid
-graph TD
-    I[ideas/] --> A["Agent: Read & Design"]
-    subgraph Refinement Cycle
-    A --> V[Validator: Validate]
-    V --> AU[Agent: Self-Audit]
-    AU --> H[Human Approval Gate]
-    end
-    H -- Approved --> C[System: Commit]
-    C --> AC[Agent: Cleanup ideas/]
-```
-
----
-
-## [workflow] DistillWorkflow
-
-**Purpose**: Extract missing specs or unreasonable design from code and propose spec improvements for review.
-
-**Rationale**: Uses code as a discovery surface for spec omissions or bad assumptions, while keeping final spec changes under human approval.
-
-**Steps**:
-1. [Role] `Agent.parse("src/")` → Identify code evidence for missing specs or unreasonable design.
-2. [Role] `Agent.document()` → Proposed DraftSpecs with explicit evidence and rationale.
-3. `Validator.validate(DraftSpecs)`
-4. **Human Approval**: `notify_user(DraftSpecs)`
-5. `System.patch("specs/")` → Apply approved spec improvements
-
----
+| Request | Procedure | Boundary |
+|---|---|---|
+| Assigned PM | [PM decisions](../vibespec-pm/L3-RUNTIME/review.md) or [owner intent](../vibespec-pm/L3-RUNTIME/authoring.md) | No engineering evidence in revision review |
+| Assigned developer | [Engineering review](../vibespec-dev/L3-RUNTIME/diagnosis.md) or [implementation](../vibespec-dev/L3-RUNTIME/implementation.md) | No specification writes |
+| Solo | Compose the relevant procedures below | The owner retains human approval |
 
 ## [workflow] ReflectWorkflow
 
-**Purpose**: Extract formal requirements from current conversation.
+Implements: [Role: ROLES.Solo]
 
-**Rationale**: Continuous requirement capture without context loss.
+**Steps**
 
-**Steps**:
-1. [Role] `Agent.reflect()` → Identify implicit requests
-2. [Role] `Agent.propose()` → ProposedIdeas
-3. **Human Approval**: `notify_user(ProposedIdeas)`
-4. `System.writeIdea(ProposedIdeas)` → Save to `ideas/`
+1. Use [CaptureIdea, BootstrapWorkflow or IdeaToSpecWorkflow](../vibespec-pm/L3-RUNTIME/authoring.md) for `idea`, `reflect` or `ingest`. Preserve the distinction between saving a candidate and adopting it.
+2. In solo use, seek human approval for scope and each affected layer before descending. For a new project retain the existing empty `tests/specs/` preparation after approval in solo mode.
+3. For an engineering gap use [the developer's diagnosis](../vibespec-dev/L3-RUNTIME/diagnosis.md). No automatic certification.
 
+## [workflow] SoloDistillation
 
+Implements: [Role: ROLES.Solo]
 
+**Steps**
 
----
-
-## [workflow] BugRCAWorkflow
-
-**Purpose**: Systematic resolution of system failures by tracing to the architectural root cause.
-
-**Rationale**: Ensures that fixes are applied at the highest necessary level of authority (Specs) before implementation.
-
-**Steps**:
-1. **Trace (Bottom-Up)**:
-    - [Behavior] Trace failure: `Code` -> `L3 Implementation` -> `L2 Component` -> `L1 Contract` -> `L0 Vision`.
-    - [Action] Identify the **Root Cause Spec (RCS)**.
-2. **Resolve (Top-Down)**:
-    - [Role] `Agent.proposeFix(RCS)` → FixProposal.
-    - **Human Approval**: `notify_user(FixProposal)`.
-    - [Role] `Agent.cascade(FixProposal)` → Cascading updates to Downstream Layers.
-3. **Certify**:
-    - Enter `CertificationWorkflow` to verify the fix via L1 contract regression.
----
+1. Extract missing specs or unreasonable design from code through [DistillWorkflow or BugRCAWorkflow](../vibespec-dev/L3-RUNTIME/diagnosis.md). Keep the engineering findings separate. For `bug review` stop after diagnosis and recommended fixes.
+2. **Human Approval** — in solo use `notify_user(DraftSpecs)` means present the observed discrepancy, uncertainty and proposed change to the human. Do not persist ideas or specifications before confirmation.
+3. After approval use [specification review and publication](../vibespec-pm/L3-RUNTIME/review.md) one affected layer at a time. A delegated developer ends at a clean handoff, never at publication. A delegated PM evaluates only the existing clauses in a fresh conversation.
 
 ## [workflow] AuditWorkflow
 
-**Purpose**: In-depth inspection of a specific specification item for quality and consistency.
+Implements: [Role: ROLES.Solo]
 
-**Rationale**: Provides a formal process for ad-hoc reviews requested via `vibespec review`.
+**Steps**
 
-**Steps**:
-1. [Behavior] Load Target `SpecID`.
-2. [Role] `Agent.verify(SpecID)` using **REVIEW_PROTOCOL**:
-    - Hierarchy check (Parent-Child alignment).
-    - Focus check (Layer appropriate content).
-    - Standard check (PascalCase, RFC2119).
-3. **Output**: Print detailed AuditReport with PASS/FAIL status and improvement suggestions.
+1. For `review` use [SpecAuditWorkflow](../vibespec-pm/L3-RUNTIME/review.md). Report findings before any requested repair.
+2. If the owner also asks for implementation review, run [ImplementationReview](../vibespec-dev/L3-RUNTIME/diagnosis.md) separately. No engineering evidence enters a delegated revision decision.

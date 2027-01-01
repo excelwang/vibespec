@@ -1,81 +1,37 @@
-# Technical Architecture & Design Principles
+# VibeSpec technical design
 
-vibespec is a **specification management framework** that enforces correctness through traceability and testing protocols.
+## One specification per responsibility
 
-## 1. Traceability & The Compiler
+VibeSpec uses its own four layers. The root owns shared conventions, command routing and solo approval. Each child owns the decisions, inputs and procedures of one role.
 
-The vibespec compiler ensures that every technical decision is traceable back to a user requirement.
+| Layer | Root | Product manager | Developer |
+| --- | --- | --- | --- |
+| L0 | [Shared goals](../specs/L0-VISION.md) | [Decision authority](../specs/vibespec-pm/L0-VISION.md) | [Implementation goals](../specs/vibespec-dev/L0-VISION.md) |
+| L1 | [Composition and shared conventions](../specs/L1-CONTRACTS.md) | [Review and publication](../specs/vibespec-pm/L1-CONTRACTS.md) | [Engineering obligations](../specs/vibespec-dev/L1-CONTRACTS.md) |
+| L2 | [Routing and validation](../specs/L2-ARCHITECTURE.md) | [Specification ownership](../specs/vibespec-pm/L2-ARCHITECTURE.md) | [Implementation and test responsibilities](../specs/vibespec-dev/L2-ARCHITECTURE.md) |
+| L3 | [Solo composition](../specs/L3-RUNTIME/03-automation.md) | [Owner intent](../specs/vibespec-pm/L3-RUNTIME/authoring.md) and [decisions](../specs/vibespec-pm/L3-RUNTIME/review.md) | [Diagnosis and requests](../specs/vibespec-dev/L3-RUNTIME/diagnosis.md) and [implementation](../specs/vibespec-dev/L3-RUNTIME/implementation.md) |
 
-### Implicit Metadata System
-vibespec minimizes boilerplate by **deriving** metadata rather than declaring it:
+The agent follows the selected Markdown procedure directly. The role and solo skills use relative links to the same child specification in this checkout. There is no second workflow to synchronize and no requirement to install the other role. A standalone export follows the links when copied and must be refreshed to pick up later changes.
 
-- **Layer & ID**: Derived from filename `L{N}-{ID}.md`.
-    - `L0-VISION.md` -> Layer 0, ID: `VISION`
-- **Exports**: Derived from H2 headings in the body.
-    - `## CONTRACTS.METADATA_INTEGRITY` -> Export: `CONTRACTS.METADATA_INTEGRITY`
-- **Version**: The **only** required frontmatter field.
+The former single role `ROLES.Agent.Agent` now maps to `ROLES.Solo` for command selection, `ROLES.SpecOwner` for product decisions and `ROLES.Developer` for engineering. The existing L2 component IDs, L1 contract IDs and L3 workflow names remain available across the three trees.
 
-### Validation Rules
-- **Layer Strictness**: `L(N)` conceptually depends on `L(N-1)`.
-- **Unique IDs**: Every Spec ID and Export ID must be unique.
-- **Strict Approval**: `L(N)` must be human-approved before `L(N+1)` refinement begins (INV_HUMAN_APPROVAL).
+## Decision boundaries
 
-## 2. Two-Phase Test Generation
+In solo work the human approves scope and each affected layer. In a team the assignment selects one role before command routing. The project defines who may approve, which paths are covered and how a change takes effect.
 
-To ensure specification coverage, tests are generated in two phases:
+A developer may discover a discrepancy in code, including during `bug` or `distill`. If the specification settles it, correct the implementation. If a decision is needed, prepare a fresh request with only the project, revision, targeted clauses, requested outcome and exact existing obligations. The developer retains engineering evidence separately.
 
-1. **Phase 1: Shell** — Immediately after L1 approval, generate test skeletons:
-   - `@verify_spec("CONTRACTS.XXX")` annotation
-   - Docstring quoting L1 contract verbatim
-   - `# ASSERTION INTENT:` block from Verification clause
-   - Body: `self.skipTest("Pending src/ implementation")`
-   - Location: `tests/specs/test_contracts_<suffix>.py`
+The PM evaluates the existing hierarchy in a fresh context. Mixed submissions go back for clean input. The PM requests missing clauses, rejects incompatibilities with superior obligations and refers conflicting goals or expanded authority to the owner. A delegated revision is drafted and published by the PM. A decision alone leaves the current baseline in effect. A concurrent change to the relevant baseline requires renewed review.
 
-2. **Phase 2: Fill** — When `src/` modules exist for skipped tests:
-   - Replace `skipTest` with real assertions importing `src/` modules
-   - Docstrings and ASSERTION INTENT blocks are **immutable** (INTENT_LOCK)
-   - Quality guard rejects `assertTrue(True)` or bare `pass`
+The host handles conversations, identity, version control and the project mandate. The skills do not install permission checks, background tasks or deployment hooks.
 
-Tests are organized at L1 H2 (`## CONTRACTS.*`) granularity — one test file per contract section.
+## Validation and implementation
 
-## 3. Invariants & Property-Based Testing
+Layer and document IDs come from names such as `L1-CONTRACTS.md` or a containing `L3-RUNTIME/` directory. Headings and named obligations export IDs. The version belongs in YAML frontmatter. The structural helper collects definitions before checking duplicate IDs, L0–L1 coverage, L3 form and declared validation rules.
 
-Unit tests (specific actions) are insufficient for complex systems. We rely on **Invariants** — properties that must *always* hold:
+- [PM validation](../src/skills/vibespec-pm/scripts/validate.py) uses only the structural helper. It skips engineering and archive directories. It has no test discovery options.
+- [Developer validation](../src/skills/vibespec-dev/scripts/validate.py) and the [solo checker](../src/skills/vibespec/scripts/validate.py) extend the same structure checks with a static test audit. `--specs-only` skips that audit. `tests/specs/` contains engineering material.
+- [Implementation bootstrap](../src/skills/vibespec-dev/scripts/bootstrap_impl.py) uses the same structural parser and the developer templates. An explicit request selects the language. Existing implementation files, supported tests or conflicting destinations stop normal generation. Bootstrap does not run tests.
+- [Certification](../src/skills/vibespec/references/testing_protocol.md) checks public L1 behavior and keeps supplemental tests separate. Preserve original contract text and assertion intent. A group marker organizes tests, a leaf marker supplies traceability and an executed assertion supplies evidence. Report failures and skips explicitly.
 
-Examples:
-- INV_TIMESTAMP_ORDER: "Ideas are processed in timestamp order; later ideas supersede earlier ones on conflict."
-- INV_HUMAN_APPROVAL: "L(N) must be human-approved before L(N+1) refinement begins."
-
-**Hypothesis** (Python's property-based testing library) can generate thousands of random event sequences. If the system violates an invariant, Hypothesis provides the minimal reproduction steps.
-
-## 4. Ideas Ingestion Pipeline
-
-To bridge "Raw Thoughts" and "Formal Specs":
-
-1. **Capture**: Raw ideas saved to `ideas/YYYY-MM-DDTHHMM-desc.md`.
-2. **Batch Processing**: System reads pending ideas in timestamp order (INV_TIMESTAMP_ORDER).
-3. **Conflict Detection**: Identify conflicting ideas, resolve by latest timestamp.
-4. **Consolidated Refinement Cycle**:
-    - **Consolidated Analysis**: Synthesize all in-scope ideas into a single logical change set.
-    - L0 Scope Check (stop if out-of-scope).
-    - Layer-by-Layer Refinement (L0 → L1 → L2 → L3).
-    - **Strict Gating**: Mandatory human approval after *each* layer's validation (INV_HUMAN_APPROVAL).
-5. **Gap Analysis**: Detect MISSING, OUTDATED, or ORPHAN links across layers.
-6. **Archival**: Processed ideas move to `ideas/archived/`.
-
-## 5. Self-Hosting (Bootstrap) Philosophy
-
-vibespec is a **self-hosting** tool — we use vibespec to define vibespec.
-
-- The repository's `specs/` directory contains the specifications for the validator, workflows, and traceability engine.
-- Every release is verified against its own L0-L3 specs.
-- This "dogfooding" ensures the tool remains practical and capable of handling its own complexity.
-
-## 6. Code-First Evolution
-
-vibespec supports bidirectional workflows:
-
-- **Idea-First**: Idea → Spec → Code (traditional)
-- **Code-First**: Code → Reflect → Spec (agile)
-
-The `DistillWorkflow` syncs specifications when code-first changes occur. When discrepancies are found between code and specs, **code is the executable truth** — specs are updated to match code reality.
+The [role skill tests](../tests/specs/test_role_skills.py) export each entry point to a temporary directory, resolve its links, observe the PM helper's file access and run the engineering helpers against disposable specifications.

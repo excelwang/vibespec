@@ -1,19 +1,25 @@
 ---
+version: 4.0.0
+---
 
 ## [interface] Validator
+
+Implements: [Component: COMPONENTS.Core.Validator]
 
 **Rationale**: Core entry point for all static architectural checks.
 
 ```code
 interface Validator {
   validate(specs: ParsedSpec[]): ValidationResult
-  detectGaps(specs: Spec[], tests: TestResult, src: SourceCode): GapReport
+  auditCoverage(specs: ParsedSpec[], tests: TestAnnotations[]): CoverageReport
 }
 ```
 
 ---
 
 ## [interface] QualityEngine
+
+Implements: [Component: COMPONENTS.Core.Validator]
 
 **Rationale**: Consolidates mechanical, semantic, and terminology rules into a single execution unit to reduce interface fragmentation.
 
@@ -27,6 +33,8 @@ interface QualityEngine {
 ---
 
 ## [algorithm] CoverageValidation
+
+Implements: [Component: COMPONENTS.Core.Validator]
 
 **Rationale**: Enforces Lawson's Law — every requirement must have a downstream or represent a leaf action.
 
@@ -46,22 +54,10 @@ function validate_coverage(specs: Spec[]) -> Violation[]:
 
 ## [workflow] SpecValidationWorkflow
 
-**Purpose**: Rigorous validation of specification integrity and contract compliance.
+Implements: [Component: COMPONENTS.Core.Validator]
 
-**Rationale**: High-confidence gate ensuring specs are "The Law" before implementation.
+**Steps**
 
-**Steps**:
-1. Resolve the skill scripts independently from the target project. Load the target's specifications across all layer files. Report an empty or unrecognized input.
-2. Collect every L1 contract ID before computing leaves or resolving test anchors. Group anchors identify suites. Only leaves count toward coverage.
-3. Load custom rules from each L1 declaration. Treat `match_header` alternatives separated by `|` as literal labels. Report invalid YAML, missing fences or malformed rules as errors.
-4. Report structural errors, traceability warnings and static coverage separately. Executing the project tests is a separate verification step.
-
-```mermaid
-graph TD
-    A[Start Validation] --> B[Load: Traverse specs/]
-    B --> C{Validator: Structural Checks}
-    C -- Pass --> D{QualityEngine: Semantic Checks}
-    C -- Fail --> E[Output: Error Summary]
-    D -- Pass --> F[Output: Success Summary]
-    D -- Fail --> E
-```
+1. Apply [StructureCheck](../vibespec-pm/L3-RUNTIME/review.md) to the selected specification tree. Load declared L1 rules across files and diagnose invalid declarations.
+2. For engineering and default solo validation only, add [static test traceability](../vibespec-dev/L3-RUNTIME/diagnosis.md). Resolve groups against the union of contract IDs and count leaves only.
+3. Separate findings from actual project test results. A structure-only invocation never discovers tests or prints a test coverage verdict.

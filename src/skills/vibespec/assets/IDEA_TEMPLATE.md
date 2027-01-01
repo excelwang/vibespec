@@ -25,7 +25,7 @@ EXAMPLE: 2026-02-07T1200-add-auth-contract.md
 <!-- Component responsibilities, interfaces, or data flow, if applicable. -->
 
 ### L3: Implementation (Details)
-<!-- Pseudocode, detailed logic, or specific CLI commands, if applicable. -->
+<!-- Normative decision or interaction constraints, if approved. -->
 
 ## Rationale
 <!-- Why this approach? Connect to specific pillars in L0-VISION, if applicable. -->
@@ -34,7 +34,7 @@ EXAMPLE: 2026-02-07T1200-add-auth-contract.md
 <!-- How will we know this is working? -->
 
 ### Automated Validation
-- [ ] `vibespec validate` passes without new errors.
+- [ ] The selected role’s structural checks pass without new errors.
 - [ ] No circular dependencies introduced.
 
 ### Manual Review Criteria

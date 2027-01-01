@@ -1,74 +1,37 @@
 ---
-version: 3.0.0
+version: 4.0.0
 ---
 
-# L2: Vibespec Architecture
-
-> **Subject**: Role (Active) | Component (Passive)
-> - Role: Observes / Decides / Acts (Agent-driven)
-> - Component: Input / Output (Script-driven)
-> - Desicion: Abstract L3 logic for Roles
----
+# VibeSpec · Composition
 
 ## ROLES
 
-> Active entities: observe, decide, act
+### Roles.Solo
 
-### Roles.Agent
-
-> The single reasoning entity responsible for the specification lifecycle and project implementation.
-
-#### Agent
-
-**Role**: Interprets intent, designs specifications, and orchestrates implementation.
-
-- **Observes**: User ideas, conversation context, existing specs, and source code.
-- **Decides**: Refinement strategy, layer classification, architectural patterns, and adherence to contracts.
-- **Acts**: 
-    - **Reasoning**: Distills raw thoughts into formal requirements.
-    - **Designing**: Generates L0-L3 specifications.
-    - **Verifying**: Performs self-audits and gap analysis.
-    - **Executing**: Proposes script-based automation and manages project structure.
-
-> Rationale: Unified reasoning entity ensures architectural coherence and eliminates role-coordination overhead in agentic workflows.
+- Observes the owner's request, project rules and any role assignment.
+- Decides which procedure applies. The [specification owner](vibespec-pm/L2-ARCHITECTURE.md) owns decisions and the [developer](vibespec-dev/L2-ARCHITECTURE.md) owns engineering. A person working alone can use both procedures with human approval.
+- Acts through the selected procedure. Within a delegated team, the assigned role stays fixed across requests, command aliases and retries. The application transport belongs to the host team.
+- Covers `CONTRACTS.COMPOSITION`, `REFLECT`, `REFLECTION` and `EVOLUTION`.
 
 ## COMPONENTS
-
-> Passive entities: receive input, produce output
 
 ### Components.Core
 
 #### Validator
 
-**Component**: Enforces rules and quality standards
-
-- Input: Specs, Rules
-- Output: Validation Results
-
-
-### Components.Workflow
-
-#### TestEngine
-
-**Component**: Generates and executes tests
-
-- Input: Specs, Code
-- Output: Test Code, Execution Reports
-
+- Input is a selected specification tree. The shared structural checks operate solely on its normative Markdown.
+- Output is the structural report. The engineering extension may inspect a separately selected test tree and report static coverage.
+- Covers `VALIDATION`, `TRACEABILITY`, `CUSTOM_RULES`, `METADATA` and the shared quality conventions.
 
 ### Components.System
 
 #### ProjectManager
 
-**Component**: Manages project lifecycle and infrastructure
-
-- Input: Config, Templates, Skills
-- Output: Project Structure, Build Artifacts
-
+- Input is a selected project, the requested skill and the project assignment.
+- Output identifies project data paths and the installed templates and tools appropriate to the role. The host remains responsible for authorizing changes.
 
 #### System
 
-**Component**: Routes commands and orchestrates workflows
-
-- Input: CLI Commands
-- Output: Workflow Execution
+- Input is a skill invocation with project and role context.
+- Output is the selected procedure from the two child specifications plus any solo-only approval step. The router owns no independent copies of role workflows.
+- Covers `CONTRACTS.COMPOSITION` and `SKILL_DISTRIBUTION`.

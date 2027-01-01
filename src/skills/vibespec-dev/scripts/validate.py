@@ -1,0 +1,1 @@
+../../vibespec/scripts/validate.py

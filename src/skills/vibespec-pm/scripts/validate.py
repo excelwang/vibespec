@@ -1,0 +1,1 @@
+../../vibespec/scripts/spec_structure.py

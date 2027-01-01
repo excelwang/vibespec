@@ -1,71 +1,67 @@
-# vibespec
+# VibeSpec
 
-> Spec-driven workflow for turning raw ideas into traceable L0-L3 specifications.
+VibeSpec connects product intent to observable contracts, architecture, runtime procedures and tests. The same repository contains three skills.
 
-vibespec is a Codex skill and reference spec set for managing specification-first development. It helps capture ideas, refine them into layered specs, validate traceability, review quality, and bootstrap minimal implementation/test skeletons when a repo only has specs.
+| Entry point | Use it for | What it can change |
+| --- | --- | --- |
+| [`vibespec`](src/skills/vibespec/SKILL.md) | Solo work from an idea through implementation and verification | The human approves scope and each affected specification layer. |
+| [`vibespec-pm`](src/skills/vibespec-pm/SKILL.md) | Product decisions, specification review and authorized revisions | The assigned PM writes and publishes approved specifications personally, within the owner's mandate. |
+| [`vibespec-dev`](src/skills/vibespec-dev/SKILL.md) | Implementation, diagnosis, testing and requests for changes | The developer can change permitted code and tests. Formal specifications remain read-only. |
 
-This project is self-hosting: the [specs/](specs/) directory defines vibespec's own scope, contracts, architecture, and runtime behavior.
+A project assignment takes precedence over command names. Installing a skill grants no authority. These are collaboration rules. They do not change operating system permissions.
 
-## Quick Start
+## Install from a checkout
 
-tell your agent (Codex / OpenCode / Claude) to install vibespec skill from https://github.com/excelwang/vibespec
+Use a full Git checkout with symbolic links enabled. The Python helpers need Python 3.10+ and PyYAML. From the repository root, select the entry point for the user or bot and link it into that user's skill directory.
 
-tell your agent:  vibespec my idea into layered specs.
-
-## Skill Workflows
-
-When the skill is available in Codex, use these workflows:
-
-- `vibespec` - list the available workflows.
-- `vibespec ingest` - bootstrap missing specs, ingest pending ideas, or validate existing specs.
-- `vibespec idea <content>` - save a raw idea for later refinement.
-- `vibespec review [SPEC_ID]` - audit one spec item or a layer root.
-- `vibespec reflect` - turn recent conversation context into candidate ideas after approval.
-- `vibespec distill` - compare code against specs and propose missing spec updates.
-- `vibespec bug [description]` - run spec-aware root cause analysis.
-- `vibespec bootstrap impl` - generate minimal `src/`, contract-test skeletons, supplemental tests, and `scripts/test-workflow.sh` for a specs-only repo.
-- `vibespec test` - certify implementation behavior against L1 contracts.
-
-## The Spec Hierarchy
-
-vibespec uses a four-layer hierarchy with strict top-down traceability:
-
-- **L0: Vision** ([L0-VISION.md](specs/L0-VISION.md)) - product scope, goals, and boundaries.
-- **L1: Contracts** ([L1-CONTRACTS.md](specs/L1-CONTRACTS.md)) - externally visible behavior and semantic rules.
-- **L2: Architecture** ([L2-ARCHITECTURE.md](specs/L2-ARCHITECTURE.md)) - components, data flow, and responsibility boundaries.
-- **L3: Runtime** ([L3-RUNTIME/](specs/L3-RUNTIME/)) - implementation workflows and operational details.
-
-## Testing & Verification
-
-L1 contracts are the verification surface. Generated contract tests use comment-form anchors:
-
-```python
-# @verify_spec("CONTRACTS.VALIDATION.FULL_SCAN", mode="system")
-def test_full_scan_reports_structural_errors():
-    ...
+```sh
+name=vibespec   # or vibespec-pm or vibespec-dev
+mkdir -p "$HOME/.codex/skills"
+ln -s "$PWD/src/skills/$name" "$HOME/.codex/skills/$name"
 ```
 
-This repository's spec tests also provide a small local decorator for unit tests:
+For a bot, use its workspace's `.agents/skills/` directory and install its assigned role. To export a standalone copy instead, choose a new destination and follow the repository links. A single directory of unresolved links is incomplete.
 
-```python
-from tests.specs.conftest import verify_spec
-
-@verify_spec("CONTRACTS.VALIDATION")
-def test_validation_contract():
-    ...
+```sh
+destination=$(mktemp -d)
+cp -RL "src/skills/$name" "$destination/$name"
 ```
 
-Group-level anchors are allowed for organizing tests, but coverage is calculated over leaf L1 contracts.
+## Workflows
 
-## Project Layout
+| Request | Solo | Product manager | Developer |
+| --- | --- | --- | --- |
+| Capture or refine owner intent | `idea`, `reflect`, `ingest` | `idea`, `reflect`, `ingest` within scope | `propose` for a specification gap |
+| Audit | `review` | `review` of normative clauses | `review` of implementation against specifications |
+| Validate without editing | `validate` | `validate` checks structure only | `validate` also checks static test references |
+| Decide and publish | Human approval per layer | `approve` for a decision, `revise` to decide and act | Wait for the published revision |
+| Diagnose and implement | `bug`, `distill`, `bootstrap impl`, `test` | Outside this role | `bug`, `distill`, `bootstrap impl`, `test` |
 
-- [specs/](specs/) - this project's self-hosted L0-L3 specifications.
-- [src/skills/vibespec/SKILL.md](src/skills/vibespec/SKILL.md) - Codex skill entrypoint and workflow routing.
-- [src/skills/vibespec/references/](src/skills/vibespec/references/) - detailed workflow and review protocols.
-- [src/skills/vibespec/scripts/](src/skills/vibespec/scripts/) - deterministic validation and bootstrap helpers.
-- [tests/specs/](tests/specs/) - black-box contract checks for the spec system.
+Prefix a command with its skill name, for example `vibespec-dev propose`. A specific request goes directly to its workflow. In solo work `vibespec` lists the commands.
 
----
+### Example handoff
+
+A draft editor promises to retain the last saved draft. L3 describes a successful save but omits failure handling.
+
+1. The developer sends the project, baseline revision, target ID, requested behavior and relevant existing L0–L3 clauses verbatim in a fresh request. Code, test output, engineering explanations and proposed wording stay with the developer.
+2. The PM checks the hierarchy. If the existing promises require retention, the PM can clarify the missing L3 branch within the delegation. A request to discard the saved draft would conflict with those promises. Conflicting goals or an expansion of authority go to the owner.
+3. The PM replies with the decision, supporting IDs and the effective revision when published. The developer checks the actual revision before relying on it. Until then the old baseline governs.
+
+## How the three skills share specifications
+
+The [parent specification](specs/) defines shared conventions and how solo work combines the two roles. At each layer it links to the [PM specification](specs/vibespec-pm/) and [developer specification](specs/vibespec-dev/). The skill entries point to those same L1 contracts and L3 procedures through relative links under `references/`. Edit a role procedure once in its child specification. The role and solo entries both follow it.
+
+See [technical design](docs/TECHNICAL_DESIGN.md) for the boundaries and [layer definitions](src/skills/vibespec/references/layer_system.md) for the L0–L3 format.
+
+## Verify this repository
+
+```sh
+python3 src/skills/vibespec-pm/scripts/validate.py specs
+python3 src/skills/vibespec-dev/scripts/validate.py specs
+python3 -m unittest discover -s tests/specs
+```
+
+The solo checker also accepts `--specs-only`. The developer and default solo checkers count static `@verify_spec` markers on L1 leaves. Only running the tests establishes their outcomes. The repository test suite requires Python 3.11+.
 
 ## License
 

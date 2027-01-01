@@ -1,0 +1,1 @@
+../../vibespec/assets/IDEA_TEMPLATE.md
